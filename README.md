@@ -8,14 +8,8 @@ follows the chip's own temperature. Native macOS, no dependencies.
   <img src="docs/hero-light.png" width="680" alt="Bluezone's window: the chip at 83 °C, the fan at 3,430 rpm, 70 % of its maximum, and the line Bluezone is controlling the fan. Below, the presets Off, 24/7 Sustained Load, Everyday and Custom, with 24/7 Sustained Load chosen, and its curve over those of Everyday and macOS: it reaches full speed at 88 °C, where macOS runs the fan at about half.">
 </picture>
 
-macOS keeps the fan quiet first. Under sustained load it lets the chip sit above 100 °C with the fan at about 60 %.
-Bluezone uses the rest of the fan. Averages on an M4 Mac mini at full load:
-
-| | macOS | Bluezone |
-| --- | --- | --- |
-| Chip | 104 °C | **101 °C** |
-| SSD | 51 °C | **42 °C** |
-| Power | 45 W | **50 W** |
+macOS keeps the fan quiet first: under sustained load it holds it at about 60 %. Bluezone uses the rest. On an M4 Mac
+mini at full load, the SSD ran **9 °C cooler** and the Mac sustained **11 % more power**, on average.
 
 - **Full speed, always.** Bluezone only drives the fan. It never throttles or limits your Mac.
 - **Safe by design.** If anything goes wrong, macOS takes the fan back. An independent guard checks every 10 seconds.
