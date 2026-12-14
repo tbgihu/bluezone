@@ -1,0 +1,66 @@
+# Security
+
+Please report a vulnerability privately through
+[GitHub's security advisories](https://github.com/tbgihu/bluezone/security/advisories/new), not in a public issue.
+
+## What runs as root
+
+Only root can control the fans. Four things run as root, each from files only root can change, never from your clone
+or your account:
+
+- **The controller**, always. It writes a fan's mode and target speed to the SMC, and refuses to write anything else.
+- **The guard**, every 10 seconds. It hands the fans back to macOS when no controller is well, and nothing else.
+- **The updater**, every 2 hours: from Bluezone's own copy of the source, or from the app for a downloaded copy.
+- **Installing and uninstalling**, when you run them.
+
+A downloaded copy's controller, guard and updater run from inside the app, once you allow them in Login Items. At its
+first start, the controller makes the app root's, checks its signature, which covers every program in it, and pins it.
+A copy dragged over it is made root's, checked and pinned the same way, unless it is an older version.
+Built from source, they are copied out of the app and launchd runs them from there.
+
+The controller answers only the app it was installed with, pinned by its code signature, and takes changes only from an
+administrator. Only an update that passed every check below pins a new one.
+
+## Where it connects
+
+Only to this repository on GitHub, over HTTPS and without credentials, to update: a copy built from source fetches the
+repository it was installed from, and a downloaded copy reads the newest release. It sends nothing about your
+Mac. A fan check's report leaves your Mac only if you submit it.
+
+## What updates trust
+
+Updates install, as root, only what the publisher signed with a key in `Support/allowed_signers`. Installing copies
+that file to `/Library/Application Support/Bluezone`, where only root can change it, and no update changes it: a new
+key takes a new install.
+
+- **Built from source**, an update builds what is on this repository's `main`, and only when git's SSH signature
+  verification finds every new commit signed by one of those keys. An unsigned commit, one signed by any other key,
+  one that changes the keys, and a rewritten history are refused, and nothing of them is built.
+- **Downloaded**, an update reads the newest release's `SHA256SUMS` and installs the disk image it names only when
+  `SHA256SUMS.sig` is its signature by one of those keys, the disk image matches it, the app in it is Bluezone with a
+  valid signature, and its version is newer. Anything else is refused, and Bluezone never goes back to an older
+  version.
+
+A refused update says **Update not installed: not signed by a trusted key**, in Settings and in the updater's log. To
+read each change first, set updates to **Manually**.
+
+## What it keeps
+
+In `/Library/Application Support/Bluezone`: your settings, a record a minute of temperature, power and fan speed, the fan
+check's result, the copy of the source (built from source), and the keys updates must be signed by. In
+`/Library/Logs/Bluezone`: the updater's log. Nothing names you, and uninstalling removes it all.
+
+## Removing Bluezone by hand
+
+Uninstalling removes nothing until every fan is confirmed back with macOS. If it can't confirm that even after a
+restart, this removes Bluezone. Restart the Mac afterwards: it starts with macOS controlling the fans.
+
+```sh
+for job in controller updater guard; do
+  sudo launchctl bootout system/io.github.tbgihu.bluezone.$job
+  sudo rm -f /Library/LaunchDaemons/io.github.tbgihu.bluezone.$job.plist \
+    /Library/PrivilegedHelperTools/io.github.tbgihu.bluezone.$job
+done
+sudo rm -rf /Applications/Bluezone.app "/Library/Application Support/Bluezone" /Library/Logs/Bluezone \
+  /etc/newsyslog.d/bluezone.conf
+```

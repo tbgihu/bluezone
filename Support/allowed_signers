@@ -1,0 +1,7 @@
+# The publisher's SSH signing keys, one a line. Bluezone installs an update only when one of them signed it: every
+# commit it adds, built from source, or a release's SHA256SUMS, downloaded. Installing pins this file outside the
+# source, and only installing again changes it.
+#   <label> namespaces="git,file" ssh-ed25519 AAAA...
+# with no comment after the key. The key releases are signed with is labelled publisher, which the README's
+# check names; another, such as a recovery key, takes a neutral label of its own.
+publisher namespaces="git,file" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPIsY3EqQ9QRhteVDFEUIlm1G+BTcbo0izJFoUYau4et
