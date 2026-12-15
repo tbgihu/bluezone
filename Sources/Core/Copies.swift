@@ -74,6 +74,10 @@ public enum Copies {
     /// The argument a copy is opened with by another on its way out (`Move.open`): it doesn't yield to that one.
     public static let handedOver = "--handed-over"
 
+    /// The argument a copy told to switch to the release opens the one it moved to /Applications with: that one goes
+    /// on to switch without asking again (`Channel.arrival`).
+    public static let switching = "--switch"
+
     /// Which of the other running copies with a window this one, newly opened, brings forward before it quits, as one
     /// runs at a time: the one in /Applications first. None when there is none, or this one was handed over to.
     public static func yields(to others: [URL], handedOver: Bool, canonical: URL = Paths.app) -> URL? {

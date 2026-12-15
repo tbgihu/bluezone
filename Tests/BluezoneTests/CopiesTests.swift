@@ -178,3 +178,67 @@ import Testing
         #expect(UpdateSource.line(downloaded: false, gitConfig: nil) == nil)
     }
 }
+
+/// Where the installed Bluezone came from, and what a release opened over a build from source asks.
+@Suite struct ChannelTests {
+    @Test func theRecordWinsElseWhatIsInstalledSays() {
+        #expect(Channel.installed(recorded: "release\n", fromSource: true, downloaded: false) == .release)
+        #expect(Channel.installed(recorded: "source", fromSource: false, downloaded: true) == .source)
+        #expect(Channel.installed(recorded: nil, fromSource: true, downloaded: true) == .source,
+                "a release dragged over a build from source, before any record")
+        #expect(Channel.installed(recorded: "", fromSource: false, downloaded: true) == .release)
+        #expect(Channel.installed(recorded: "other", fromSource: false, downloaded: false) == nil)
+        #expect(Channel.installed(recorded: nil, fromSource: false, downloaded: false) == nil, "not installed")
+    }
+
+    @Test func settingsSaysWhereItCameFrom() {
+        #expect(Channel.source.title == "Source build")
+        #expect(Channel.release.title == "Release from GitHub")
+        #expect(Channel(rawValue: "source") == .source && Channel(rawValue: "release") == .release,
+                "the words client.channel holds, as the scripts write them")
+    }
+
+    @Test func onlyABuildFromSourceMakesAReleaseAsk() {
+        let arrival = { (installed: Channel?, switching: Bool, version: String) in
+            Channel.arrival(installed: installed, switching: switching, version: version, installedVersion: "0.1.2")
+        }
+        #expect(arrival(.source, false, "0.1.2") == .ask)
+        #expect(arrival(.source, false, "0.2.0") == .ask)
+        #expect(arrival(.source, true, "0.1.2") == .proceed, "told to switch already: asked once")
+        #expect(arrival(.release, false, "0.1.2") == .proceed)
+        #expect(arrival(nil, false, "0.1.2") == .proceed, "nothing installed")
+        #expect(arrival(.source, false, "0.1.1") == .older(installed: "0.1.2"))
+        #expect(Channel.arrival(installed: .source, switching: false, version: "0.1.0", installedVersion: nil) == .ask)
+    }
+
+    @Test func itAsksSwitchOrKeepAndAnOlderCopyCanOnlyKeep() throws {
+        #expect(Channel.question(.proceed, place: .elsewhere) == nil)
+        let ask = try #require(Channel.question(.ask, place: .readOnly))
+        #expect(ask.buttons == ["Switch to Release", "Keep Source Build"])
+        #expect(ask.text.hasSuffix("Keep Source Build quits."), "a disk image's copy stays on it")
+        #expect(try #require(Channel.question(.ask, place: .elsewhere)).text
+            .hasSuffix("Keep Source Build puts this copy in the Trash."))
+        #expect(try #require(Channel.question(.ask, place: .applications)).text.contains("run make install"),
+                "it replaced the source build's app")
+        let older = try #require(Channel.question(.older(installed: "0.1.2"), place: .readOnly))
+        #expect(older.buttons == ["Keep Source Build"])
+        #expect(older.message.contains("0.1.2"))
+    }
+
+    @Test func noWordHoldsADashOrMiddleDot() {
+        let places: [Channel.Place] = [.applications, .readOnly, .elsewhere]
+        let questions = places.flatMap { place in
+            [Channel.Arrival.ask, .older(installed: "0.1.2")].compactMap { Channel.question($0, place: place) }
+        }
+        #expect(questions.count == 6)
+        for text in questions.flatMap({ [$0.message, $0.text] + $0.buttons }) {
+            #expect(!text.contains { "\u{2014}\u{2013}\u{00B7}".contains($0) }, "\(text)")
+        }
+    }
+
+    @Test func switchingAndUsingACopyAreTwoWalkthroughs() {
+        #expect(Walkthrough.administrator(.takeOver)?.title == "Switch Bluezone to this release")
+        #expect(Walkthrough.administrator(.replaced)?.title == "Use this copy of Bluezone")
+        #expect(Copies.switching != Copies.handedOver)
+    }
+}

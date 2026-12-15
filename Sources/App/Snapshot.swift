@@ -23,7 +23,8 @@ enum Snapshot {
             // The smallest window, where the words have the least room.
             for (state, pose) in poses where smallest.contains(state) { shootMain(state, pose, smallest: true) }
             for (state, status) in settings {
-                let controller = SettingsController(source: "Signed releases on github.com/tbgihu/bluezone") { _, _ in }
+                let controller = SettingsController(installed: Channel.release.title,
+                                                    source: "Signed releases on github.com/tbgihu/bluezone") { _, _ in }
                 controller.window.appearance = NSAppearance(named: appearance)
                 controller.show(status)
                 shoot(controller.window, "settings-\(state)")

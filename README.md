@@ -63,9 +63,15 @@ Bluezone is built on your Mac, and updates itself from this repository. Then ope
 
 Your settings and history stay, and macOS controls the fans until the new copy runs.
 
-- **To the download:** drag it to Applications over Bluezone, open it, click **Use This Copy**, then **Continue**,
-  and enter your password. Then do step 5. An older copy than the one installed is never used.
-- **To a build from source:** run `make install` in your clone. It asks first, as it replaces the downloaded copy.
+- **To the download:** open it. Bluezone asks whether to **Switch to Release** or **Keep Source Build**. To switch,
+  click **Switch to Release**, enter your password to move it to Applications, then click **Continue** and enter
+  your password again. Then do step 5. **Keep Source Build** quits, and leaves Bluezone as it is. An older copy
+  than the one installed is never used.
+- **To a build from source:** run `make install SWITCH=1` in your clone. Without `SWITCH=1`, `make install` changes
+  nothing where the download is installed.
+
+One of the two is installed at a time, and Settings says which: **Installed from** a source build or a release from
+GitHub.
 
 ## Presets
 

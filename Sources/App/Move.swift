@@ -10,7 +10,7 @@ enum Move {
 
     private static var here: URL { Bundle.main.bundleURL.resolvingSymlinksInPath().standardizedFileURL }
 
-    private static var inApplications: Bool { here == Paths.app.resolvingSymlinksInPath().standardizedFileURL }
+    static var inApplications: Bool { here == Paths.app.resolvingSymlinksInPath().standardizedFileURL }
 
     /// Whether a copy with a window already runs, which is brought forward: then this one quits.
     static func yieldToRunning() -> Bool {
@@ -57,11 +57,12 @@ enum Move {
         return Copies.trashed(others).map { .tell($0, newer: nil) } ?? .nothing
     }
 
-    /// Opens the copy at `app` as a new instance, handed over to, then `before` runs and this one quits.
-    static func open(_ app: URL, before: @escaping @MainActor () -> Void = {}) {
+    /// Opens the copy at `app` as a new instance, handed over to, and told to switch to the release where
+    /// `switching`, then `before` runs and this one quits.
+    static func open(_ app: URL, switching: Bool = false, before: @escaping @MainActor () -> Void = {}) {
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.createsNewApplicationInstance = true
-        configuration.arguments = [Copies.handedOver]
+        configuration.arguments = [Copies.handedOver] + (switching ? [Copies.switching] : [])
         NSWorkspace.shared.openApplication(at: app, configuration: configuration) { _, error in
             Task { @MainActor in
                 guard error == nil else { return }
@@ -73,9 +74,9 @@ enum Move {
 
     /// Copies this app to /Applications: checks the copy's signature is this one's, takes the quarantine off it, puts
     /// the copy there in the Trash (with an administrator's password where only one can), opens the new one and
-    /// quits, leaving this copy in the Trash too where it can be. `failed` runs when it couldn't, with why, or nil
-    /// when the password was cancelled.
-    static func toApplications(failed: @escaping @MainActor (String?) -> Void) {
+    /// quits, leaving this copy in the Trash too where it can be; the new one goes on to switch to the release where
+    /// `switching`. `failed` runs when it couldn't, with why, or nil when the password was cancelled.
+    static func toApplications(switching: Bool = false, failed: @escaping @MainActor (String?) -> Void) {
         let manager = FileManager.default
         guard let requirement = Setup.requirement(ofVerified: here) else {
             return failed("This copy of Bluezone is damaged. Download it again.")
@@ -97,7 +98,7 @@ enum Move {
         let placed = {
             try? manager.removeItem(at: copy.deletingLastPathComponent())
             let source = here
-            open(Paths.app) { try? manager.trashItem(at: source, resultingItemURL: nil) }
+            open(Paths.app, switching: switching) { try? manager.trashItem(at: source, resultingItemURL: nil) }
         }
         let there = manager.fileExists(atPath: Paths.app.path)
         if !there || (try? manager.trashItem(at: Paths.app, resultingItemURL: nil)) != nil {
@@ -127,5 +128,59 @@ enum Move {
             return false
         }
         return there == Setup.requirement(ofVerified: here)
+    }
+}
+
+/// A release opened where Bluezone is built from source asks once: Switch to Release or Keep Source Build
+/// (`Channel.arrival`). One install, one set of jobs and one copy running, whichever is chosen.
+@MainActor
+enum Switching {
+    enum Answer {
+        /// Nothing was asked.
+        case proceed
+        /// Switch to Release: every other copy has quit, and the takeover comes next.
+        case switchToRelease
+        /// Keep Source Build: this copy is in the Trash where it could be, and quits.
+        case keep
+    }
+
+    /// Asks, unless this copy was told to switch already or there is nothing to ask.
+    static func ask() -> Answer {
+        let switching = CommandLine.arguments.contains(Copies.switching)
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+        let arrival = Channel.arrival(installed: Jobs.channel, switching: switching, version: version,
+                                      installedVersion: Jobs.installedVersion)
+        guard let question = Channel.question(arrival, place: place) else {
+            return switching && Jobs.channel == .source ? .switchToRelease : .proceed
+        }
+        NSApp.activate()
+        let alert = NSAlert()
+        alert.messageText = question.message
+        alert.informativeText = question.text
+        for title in question.buttons { alert.addButton(withTitle: title) }
+        alert.buttons.last?.keyEquivalent = "\u{1b}"
+        if question.buttons.count == 2, alert.runModal() == .alertFirstButtonReturn {
+            quitOthers()
+            return .switchToRelease
+        }
+        if question.buttons.count == 1 { alert.runModal() }
+        if place != .readOnly { try? FileManager.default.trashItem(at: Bundle.main.bundleURL, resultingItemURL: nil) }
+        return .keep
+    }
+
+    /// Where this copy is: a disk image, or a translocated copy, is read-only.
+    private static var place: Channel.Place {
+        if Move.inApplications { return .applications }
+        let values = try? Bundle.main.bundleURL.resourceValues(forKeys: [.volumeIsReadOnlyKey])
+        return values?.volumeIsReadOnly == false ? .elsewhere : .readOnly
+    }
+
+    /// Quits the other copies running, the source build's window among them: one copy runs at a time.
+    private static func quitOthers() {
+        let others = NSRunningApplication.runningApplications(withBundleIdentifier: Paths.identifier).filter {
+            $0 != NSRunningApplication.current
+        }
+        for other in others { other.terminate() }
+        for _ in 0..<50 where others.contains(where: { !$0.isTerminated }) { RunLoop.current.run(until: .now + 0.1) }
     }
 }

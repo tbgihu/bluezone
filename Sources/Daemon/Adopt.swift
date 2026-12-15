@@ -3,9 +3,9 @@ import Foundation
 /// A downloaded install's start. launchd runs the controller from inside the app, which you copied to /Applications
 /// and which is yours until then: the controller makes it root's, so no account but root can change what root runs,
 /// then pins it as the only client and its keys as the only ones updates are accepted from, once the app's signature
-/// verifies. Later starts pin again only a copy dragged over the pinned one, and never one older than it: otherwise
-/// only an update that verified the new version pins it (the updater). A pin is never written for an app whose
-/// signature doesn't verify.
+/// verifies, and records the install as a release's (`Channel`). Later starts pin again only a copy dragged over the
+/// pinned one, and never one older than it: otherwise only an update that verified the new version pins it (the
+/// updater). A pin is never written for an app whose signature doesn't verify.
 enum Adopt {
     static func run() {
         let bundle = Bundle.main.bundleURL.resolvingSymlinksInPath().standardizedFileURL
@@ -43,6 +43,7 @@ enum Adopt {
                 try write(Data(contentsOf: resources.appending(path: from)), to: to)
             }
             try write(Data((version + "\n").utf8), to: Paths.pinnedVersion)
+            try write(Data((Channel.release.rawValue + "\n").utf8), to: Paths.channel)
             try write(Data((requirement + "\n").utf8), to: Paths.requirement)
             log.notice("pinned \(bundle.path, privacy: .public), \(version, privacy: .public): \(requirement, privacy: .public)")
         } catch {

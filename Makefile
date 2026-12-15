@@ -5,6 +5,7 @@ help:
 	@sed -n 's/^## //p' Makefile
 
 ## make install    build Bluezone, check that it can drive this Mac's fans, and install it (asks for your password)
+##                 SWITCH=1 to replace Bluezone installed from a release
 install:
 	@scripts/install.sh
 

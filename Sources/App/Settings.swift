@@ -1,7 +1,8 @@
 import AppKit
 
-/// The Settings window (⌘,): how updates arrive and from where, what the updater last did, and the version. Like the main window it
-/// shows only the controller's status, which the main window hands it.
+/// The Settings window (⌘,): how updates arrive and from where, what the updater last did, where Bluezone was
+/// installed from, and the version. Like the main window it shows only the controller's status, which the main
+/// window hands it.
 @MainActor
 final class SettingsController: NSObject {
     let window: NSWindow
@@ -18,10 +19,14 @@ final class SettingsController: NSObject {
     private let spinner = NSProgressIndicator()
     private let button = NSButton(title: "Check Now", target: nil, action: nil)
 
+    /// Where the installed Bluezone came from (`Channel`), when it is known.
+    private let installed: String?
     /// Where updates come from (`UpdateSource`), when it is known.
     private let source: String?
 
-    init(source: String?, request: @escaping (Request, @escaping @MainActor (String?) -> Void) -> Void) {
+    init(installed: String?, source: String?,
+         request: @escaping (Request, @escaping @MainActor (String?) -> Void) -> Void) {
+        self.installed = installed
         self.source = source
         self.request = request
         window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
@@ -63,11 +68,12 @@ final class SettingsController: NSObject {
             [NSGridCell.emptyContentView, line],
             [NSGridCell.emptyContentView, action],
         ]
-        if let source {
-            let from = NSTextField(wrappingLabelWithString: source)
-            from.isSelectable = true
-            from.widthAnchor.constraint(equalToConstant: 320).isActive = true
-            rows.append([NSTextField(labelWithString: "Updates from:"), from])
+        for (label, value) in [("Installed from:", installed), ("Updates from:", source)] {
+            guard let value else { continue }
+            let text = NSTextField(wrappingLabelWithString: value)
+            text.isSelectable = true
+            text.widthAnchor.constraint(equalToConstant: 320).isActive = true
+            rows.append([NSTextField(labelWithString: label), text])
         }
         rows.append([NSTextField(labelWithString: "Version:"), version])
         let grid = NSGridView(views: rows)

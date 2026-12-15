@@ -21,6 +21,7 @@ readonly support="$destdir/Library/Application Support/Bluezone"  # root:wheel 0
 readonly config=$support/config.json                              # written only by the controller
 readonly requirement=$support/client.requirement                  # the app's code requirement (cdhash), from install
 readonly pinned_version=$support/client.version                   # the installed app's version, recorded with it
+readonly pinned_channel=$support/client.channel                   # where it came from: source or release, the same
 readonly signers=$support/allowed_signers                         # the publisher's keys, pinned at install, root:wheel
 readonly clone=$support/source                                    # the root-owned clone updates are built from
 readonly updates=$support/update                                  # request, status.json, lock and cache/
@@ -51,6 +52,22 @@ downloaded() { [[ -d $bundled && ! -d $clone/.git ]] }
 # Where a version waits to be installed: each kind of install has its own stage, so neither ever installs the
 # other's. Installing from source over a downloaded install sets it to $source_stage.
 if downloaded; then stage=$release_stage; else stage=$source_stage; fi
+
+# Where the installed Bluezone came from: `source` (make install) or `release` (a disk image), as recorded beside its
+# version, else told from what is installed. Nothing when Bluezone isn't installed.
+installed_channel() {
+  local recorded=
+  if [[ -f $pinned_channel ]]; then recorded=$(<$pinned_channel); fi
+  case $recorded in
+    source|release) print $recorded ;;
+    *) if downloaded; then print release; elif from_source; then print source; fi ;;
+  esac
+}
+
+# Records <channel> as where the installed Bluezone came from.
+record_channel() {
+  print -r -- $1 > $pinned_channel.new && chmod 644 $pinned_channel.new && mv $pinned_channel.new $pinned_channel
+}
 
 # Whether anything of an install from source is there: its programs, its jobs or its copy of the source.
 from_source() {
@@ -429,13 +446,13 @@ place() {
 own() { chown -R root:wheel $1 && chmod -R go-w $1 }
 
 # Pins <app> as the only client the controller answers: its designated requirement, in $requirement, and its
-# version, below which no copy dragged over it is pinned.
+# version, below which no copy dragged over it is pinned. It is a release's, and recorded so.
 pin() {
   local pin version
   pin=$(pin_of $1) && version=$(version_of $1) \
     && print -r -- $version > $pinned_version.new && chmod 644 $pinned_version.new \
     && print -r -- $pin > $requirement.new && chmod 644 $requirement.new \
-    && mv $pinned_version.new $pinned_version && mv $requirement.new $requirement
+    && mv $pinned_version.new $pinned_version && mv $requirement.new $requirement && record_channel release
 }
 
 # A downloaded install that one from source replaces: the app removes its jobs (SMAppService), run as the user who
@@ -455,6 +472,7 @@ place_app() {
   mkdir -p $previous
   if [[ -f $requirement ]]; then cp $requirement $previous/client.requirement; fi
   if [[ -f $pinned_version ]]; then cp $pinned_version $previous/client.version; fi
+  if [[ -f $pinned_channel ]]; then cp $pinned_channel $previous/client.channel; fi
   quit_app
   stopped=true                                                    # from here, the exit trap hands the fans back
   if mv $app $previous/Bluezone.app && mv $stage/Bluezone.app $app && own $app && pin $app \
@@ -471,6 +489,7 @@ place_app() {
     mv $previous/Bluezone.app $app
     if [[ -f $previous/client.requirement ]]; then mv $previous/client.requirement $requirement; fi
     if [[ -f $previous/client.version ]]; then mv $previous/client.version $pinned_version; fi
+    if [[ -f $previous/client.channel ]]; then mv $previous/client.channel $pinned_channel; fi
   fi
   if launchctl kickstart -k system/$controller && started; then
     note "The previous version is running again."
@@ -485,7 +504,7 @@ place_app() {
 }
 
 # Moves the installed version to $previous, and the new app ($app.new) and its controller, guard, code requirement,
-# version, jobs and source (<commit>, <pin>) into place. A downloaded app it replaces waits in $previous with its pin.
+# version, channel (source), jobs and source (<commit>, <pin>) into place. A downloaded app it replaces waits in $previous with its pin.
 swap() {
   if [[ -f $helper ]]; then
     git -C $clone rev-parse HEAD > $previous/commit && mv $helper $previous/bluezoned || return 1
@@ -498,11 +517,12 @@ swap() {
     if [[ -f $requirement ]]; then mv $requirement $previous/client.requirement || return 1; fi
     if [[ -f $pinned_version ]]; then mv $pinned_version $previous/client.version || return 1; fi
   fi
+  if [[ -f $pinned_channel ]]; then mv $pinned_channel $previous/client.channel || return 1; fi
   rm -rf $app && mv $app.new $app \
     && git -C $clone checkout --quiet --detach $1 \
     && print -r -- $2 > $requirement.new && chmod 644 $requirement.new && mv $requirement.new $requirement \
     && print -r -- $(version_of $app) > $pinned_version.new && chmod 644 $pinned_version.new \
-    && mv $pinned_version.new $pinned_version \
+    && mv $pinned_version.new $pinned_version && record_channel source \
     && put $app/Contents/MacOS/bluezoned $helper 755 \
     && put $app/Contents/MacOS/bluezone-guard $guard_helper 755 \
     && put_jobs
@@ -523,11 +543,11 @@ restore() {
       return 2
     fi
     stop_job $guard_job || true                                   # after the release: no controller holds a fan
-    rm -rf $app $app.new $helper $guard_helper $requirement $pinned_version \
+    rm -rf $app $app.new $helper $guard_helper $requirement $pinned_version $pinned_channel \
       $daemons/$controller.plist $daemons/$updater.plist $daemons/$guard_job.plist
     if [[ -d $previous/Bluezone.app ]]; then
       mv $previous/Bluezone.app $app
-      for name in client.requirement client.version; do
+      for name in client.requirement client.version client.channel; do
         if [[ -f $previous/$name ]]; then mv $previous/$name $support/$name; fi
       done
       rm -rf $previous
@@ -545,6 +565,7 @@ restore() {
     if [[ -f $previous/client.requirement ]]; then mv $previous/client.requirement $requirement; fi
     rm -f $pinned_version                                         # a version from before it was recorded has none
     if [[ -f $previous/client.version ]]; then mv $previous/client.version $pinned_version; fi
+    if [[ -f $previous/client.channel ]]; then mv $previous/client.channel $pinned_channel; fi
     mv $previous/bluezoned $helper
     if [[ -f $previous/bluezone-guard ]]; then put $previous/bluezone-guard $guard_helper 755; fi
     git -C $clone checkout --quiet --detach $(<$previous/commit)

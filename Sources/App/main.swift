@@ -55,10 +55,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// One copy runs at a time, and a downloaded one only from /Applications: the others are put in the Trash, and
-    /// a copy elsewhere opens the one there instead (`Move`).
+    /// a copy elsewhere opens the one there instead (`Move`). A release opened where Bluezone is built from source
+    /// asks first whether to switch to it (`Switching`): it moves to /Applications, then takes over.
     func applicationDidFinishLaunching(_ notification: Notification) {
+        var switching = false
         if connection is Client {
+            switch Jobs.downloaded ? Switching.ask() : .proceed {
+            case .keep: return NSApp.terminate(nil)
+            case .switchToRelease: switching = true
+            case .proceed: break
+            }
             if Move.yieldToRunning() { return NSApp.terminate(nil) }
+            if switching, !Move.inApplications {
+                show()
+                return controller.moveToApplications(switching: true)
+            }
             switch Jobs.downloaded ? Move.tidy() : .nothing {
             case .leaving: return
             case .tell(let text, let newer): controller.tell((text, newer))
@@ -66,6 +77,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             Jobs.register()
         }
+        show()
+        if switching, let guide = Walkthrough.administrator(.takeOver) { controller.show(guide) }
+    }
+
+    private func show() {
         controller.start()
         controller.window.makeKeyAndOrderFront(nil)
         NSApp.activate()

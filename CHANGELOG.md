@@ -4,6 +4,23 @@ All notable changes to Bluezone are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Bluezone uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.1.2 - 2026-12-15
+
+Let Bluezone update itself, or download `Bluezone-0.1.2.dmg` and drag it to Applications over Bluezone. See
+[Switch between the two](https://github.com/tbgihu/bluezone#switch-between-the-two) in the README.
+
+### Added
+
+- Settings says where Bluezone was installed from: a source build or a release from GitHub.
+
+### Changed
+
+- A release opened where Bluezone is built from source asks first: **Switch to Release** or **Keep Source Build**.
+  Keeping it leaves the source build as it is, and puts the new copy in the Trash.
+- `make install` replaces a release only as `make install SWITCH=1`, and says so. `make update` says a release
+  updates from Settings.
+- Bluezone records where it was installed from beside its version, and keeps it through updates and rollbacks.
+
 ## 0.1.1 - 2026-12-15
 
 Download `Bluezone-0.1.1.dmg` and drag it to Applications over Bluezone, or let Bluezone update itself. See

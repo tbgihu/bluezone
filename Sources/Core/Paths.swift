@@ -50,6 +50,8 @@ public enum Paths {
     /// The installed app's version, recorded with its requirement by whatever installed it: no copy older than it is
     /// pinned or takes over.
     public static var pinnedVersion: URL { support.appending(path: "client.version") }
+    /// Where the installed app came from (`Channel`), recorded beside its version by whatever installed it.
+    public static var channel: URL { support.appending(path: "client.channel") }
     /// The keys updates must be signed by, pinned at install: written by root, and by no update.
     public static var signers: URL { support.appending(path: "allowed_signers") }
     /// What the app asked the updater to do (`check` or `install`), read and removed by the updater.

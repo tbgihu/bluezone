@@ -34,6 +34,8 @@ final class WindowController: NSObject, NSWindowDelegate {
     private var guide: WalkthroughSheet?
     /// The Login Items guide was put off: it opens again only from its button.
     private var putOff = false
+    /// This copy moves to Applications to switch to the release: the copy there goes on to switch.
+    private var switching = false
     private let refused = Notice()
     private let findings = Notice()
     private let notify = NSButton(checkboxWithTitle: "Notify me of findings", target: nil, action: nil)
@@ -77,8 +79,9 @@ final class WindowController: NSObject, NSWindowDelegate {
     func showSettings() {
         let source = notifies ? UpdateSource.line(downloaded: Jobs.downloaded, gitConfig: try? String(
             contentsOf: Paths.clone.appending(path: ".git/config"), encoding: .utf8)) : nil
-        let settings = self.settings ?? SettingsController(source: source) { [weak self] request, reply in
-            self?.request(request, then: reply)
+        let installed = notifies ? Jobs.channel?.title : nil
+        let settings = self.settings ?? SettingsController(installed: installed, source: source) { [weak self] in
+            self?.request($0, then: $1)
         }
         self.settings = settings
         settings.show(status)
@@ -233,13 +236,15 @@ final class WindowController: NSObject, NSWindowDelegate {
         sheet.begin(on: window) { [weak self] done in
             self?.guide = nil
             if guide.kind == .loginItems, !done { self?.putOff = true }
-            if guide.kind == .moveByHand, done { Move.open(Paths.app) }
+            if guide.kind == .moveByHand, done { Move.open(Paths.app, switching: self?.switching ?? false) }
         }
     }
 
-    /// Moves this copy to Applications, or walks you through dragging it there when it can't.
-    private func moveToApplications() {
-        Move.toApplications { [weak self] why in
+    /// Moves this copy to Applications, or walks you through dragging it there when it can't. Where `switching`, the
+    /// copy there goes on to switch to the release.
+    func moveToApplications(switching: Bool = false) {
+        self.switching = switching
+        Move.toApplications(switching: switching) { [weak self] why in
             guard let why else { return }                                // the password prompt was cancelled
             NSLog("Bluezone: \(why)")
             self?.show(.moveByHand)

@@ -9,12 +9,14 @@
 #       signed by one of them. A version installed before is kept, and put back if the new controller doesn't start.
 #       The settings and sniffler's history stay; a first install leaves the fans with macOS (the preset Off), and one
 #       that fails leaves nothing behind.
-#       A downloaded install it replaces (`make install` asks first) removes its jobs once the new build can run,
-#       and is put back if the new controller doesn't start; its settings and history stay.
+#       A downloaded install it replaces (`make install` only does with SWITCH=1) removes its jobs once the new build
+#       can run, and is put back if the new controller doesn't start; its settings and history stay. It records the
+#       install as from source, beside its version.
 #   system.sh takeover
 #       run from a downloaded app in /Applications, when an install from source is there: stops its controller,
 #       which hands the fans to macOS, and removes its programs, jobs and copy of the source, keeping the settings
-#       and history. The app then registers its own jobs. A copy older than the version installed is refused.
+#       and history, and records the install as a release's. The app then registers its own jobs. A copy older than
+#       the version installed is refused.
 #   system.sh adopt
 #       run from a downloaded app dragged over the installed one: makes it root's and pins it, unless it is older
 #       than the version pinned, and restarts the controller from it.
@@ -88,6 +90,7 @@ takeover() {
   rm -rf $helper $guard_helper $daemons/$controller.plist $daemons/$updater.plist $daemons/$guard_job.plist \
     $clone $requirement $pinned_version $signers $source_stage $release_stage $previous \
     $updates/{request,status.json,cache}
+  record_channel release
   record "switched to the downloaded app"
   finished "Bluezone now runs from this copy, once you allow it in Login Items."
 }

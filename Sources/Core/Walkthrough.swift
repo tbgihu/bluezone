@@ -1,8 +1,8 @@
 import Foundation
 
 /// A sheet that walks you through what only you can do for Bluezone: allow it in Login Items, give an
-/// administrator's password to switch copies, or drag it to Applications by hand. Numbered steps, one button that
-/// does the first of them, and the window notices by itself when it is done and goes on.
+/// administrator's password to switch to a release or use a new copy, or drag it to Applications by hand. Numbered
+/// steps, one button that does the first of them, and the window notices by itself when it is done and goes on.
 public struct Walkthrough: Equatable, Sendable {
     public enum Kind: Equatable, Sendable {
         /// Allow the background items in System Settings › General › Login Items & Extensions.
@@ -31,17 +31,19 @@ public struct Walkthrough: Equatable, Sendable {
     /// For a step that needs an administrator: taking over from an install from source, or using a copy dragged
     /// over the installed one.
     public static func administrator(_ step: Setup.Step) -> Walkthrough? {
-        let (command, what): (String, String)
+        let (command, title, what): (String, String, String)
         switch step {
         case .takeOver:
-            (command, what) = ("takeover", "Bluezone hands the fans to macOS and removes the install from source. "
-                                + "Your settings and history stay.")
+            (command, title, what) = ("takeover", "Switch Bluezone to this release",
+                                      "Bluezone hands the fans to macOS and removes the source build. Your settings "
+                                        + "and history stay.")
         case .replaced:
-            (command, what) = ("adopt", "Bluezone checks this copy and starts it. Your settings and history stay.")
+            (command, title, what) = ("adopt", "Use this copy of Bluezone",
+                                      "Bluezone checks this copy and starts it. Your settings and history stay.")
         default:
             return nil
         }
-        return Walkthrough(kind: .administrator(command: command), title: "Use this copy of Bluezone",
+        return Walkthrough(kind: .administrator(command: command), title: title,
                      steps: ["Click Continue.", "When macOS asks, enter an administrator’s name and password.", what],
                      action: "Continue")
     }

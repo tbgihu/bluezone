@@ -124,17 +124,29 @@ enum Jobs {
     /// What to do about them now.
     static func step() -> Setup.Step {
         let here = Bundle.main.bundleURL.resolvingSymlinksInPath().standardizedFileURL
-        let manager = FileManager.default
-        let read = { (url: URL) in
-            (try? String(contentsOf: url, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
-        }
         let installed = read(Paths.requirement).flatMap { $0.isEmpty ? nil : $0 }
             .map { Setup.Pin(requirement: $0, version: read(Paths.pinnedVersion) ?? "") }
         return Setup.step(inApplications: here == Paths.app.resolvingSymlinksInPath().standardizedFileURL,
-                          fromSource: [Paths.helper, Paths.launchDaemon].contains {
-                              manager.fileExists(atPath: $0.path)
-                          },
-                          installed: installed, this: this, jobs: Paths.jobs.map { status(of: $0) })
+                          fromSource: fromSource, installed: installed, this: this,
+                          jobs: Paths.jobs.map { status(of: $0) })
+    }
+
+    /// Whether an install from source's controller or its job is there.
+    private static var fromSource: Bool {
+        [Paths.helper, Paths.launchDaemon].contains { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
+    /// Where the installed Bluezone came from (`Channel`).
+    static var channel: Channel? {
+        Channel.installed(recorded: read(Paths.channel), fromSource: fromSource,
+                          downloaded: Setup.isDownloaded(Paths.app))
+    }
+
+    /// The version recorded at install.
+    static var installedVersion: String? { read(Paths.pinnedVersion).flatMap { $0.isEmpty ? nil : $0 } }
+
+    private static func read(_ url: URL) -> String? {
+        (try? String(contentsOf: url, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// Registers every job that isn't, the guard first. Each then waits for you to allow Bluezone in Login Items,
@@ -279,7 +291,7 @@ enum Unreachable: Equatable {
         case .moveToApplications:
             "Bluezone runs only from the Applications folder. Move it there to use it."
         case .takeOver:
-            "Bluezone is installed from source. Use this copy instead? Your settings and history stay."
+            "Bluezone is built from source on this Mac. Switch to this release? Your settings and history stay."
         case .replaced:
             "This copy replaced the installed Bluezone, which doesn’t answer it yet."
         case .older(let installed):
@@ -301,7 +313,7 @@ enum Unreachable: Equatable {
     var guide: (title: String, guide: Walkthrough)? {
         switch self {
         case .loginItems: ("Allow in Login Items…", .loginItems)
-        case .takeOver: Walkthrough.administrator(.takeOver).map { ("Use This Copy…", $0) }
+        case .takeOver: Walkthrough.administrator(.takeOver).map { (Channel.switchButton + "…", $0) }
         case .replaced: Walkthrough.administrator(.replaced).map { ("Use This Copy…", $0) }
         default: nil
         }

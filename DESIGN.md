@@ -108,7 +108,7 @@ curve. A finding has to be significant (Mann-Whitney, p < 0.001), large, and the
 | `/Applications/Bluezone.app/Contents/Library/LaunchDaemons` | a downloaded copy's launchd jobs, run from the app |
 | `/Library/PrivilegedHelperTools/io.github.tbgihu.bluezone.*` | built from source: the controller and the guard |
 | `/Library/LaunchDaemons/io.github.tbgihu.bluezone.*.plist` | built from source: their launchd jobs, and the updater's |
-| `/Library/Application Support/Bluezone` | settings, history, the copy of the source updates are built from, and the keys they must be signed by |
+| `/Library/Application Support/Bluezone` | settings, history, where Bluezone was installed from, the copy of the source updates are built from, and the keys they must be signed by |
 | `/Library/Logs/Bluezone` | the updater's log |
 
 ## Code

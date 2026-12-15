@@ -58,8 +58,9 @@ read each change first, set updates to **Manually**.
 ## What it keeps
 
 In `/Library/Application Support/Bluezone`: your settings, a record a minute of temperature, power and fan speed, the fan
-check's result, the copy of the source (built from source), and the keys updates must be signed by. In
-`/Library/Logs/Bluezone`: the updater's log. Nothing names you, and uninstalling removes it all.
+check's result, whether Bluezone was installed from source or a release, the copy of the source (built from source),
+and the keys updates must be signed by. In `/Library/Logs/Bluezone`: the updater's log. Nothing names you, and
+uninstalling removes it all.
 
 ## Removing Bluezone by hand
 

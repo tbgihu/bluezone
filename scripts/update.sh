@@ -6,7 +6,7 @@
 # it the same way. Every run writes update/status.json, which the window shows.
 #
 #   update.sh            `make update`, as yourself: asks for your password, then runs the installed
-#                        `update.sh install` at once.
+#                        `update.sh install` at once. Installed from a release, it says to update in Settings.
 #   update.sh auto       launchd runs this every 2 hours (`bluezoned update`, for a downloaded install), and when
 #                        the window asks (Check Now, Install Update):
 #                        does what `bluezoned update-plan` says, from the update mode chosen in the window
@@ -27,6 +27,8 @@ set -euo pipefail
 source "${0:A:h}/lib.sh"
 
 if [[ -z ${1-} ]]; then
+  [[ $(installed_channel) != release ]] || refuse "Bluezone is installed from a release on this Mac: update it in" \
+    "Settings. To switch it to a build from this clone, run: make install SWITCH=1"
   [[ -f $clone/scripts/update.sh ]] || refuse "Bluezone isn't installed."
   exec sudo /bin/zsh -f $clone/scripts/update.sh install
 fi
