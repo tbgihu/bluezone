@@ -25,6 +25,10 @@ first start, the controller makes the app root's, checks its signature, which co
 A copy dragged over it is made root's, checked and pinned the same way, unless it is an older version.
 Built from source, they are copied out of the app and launchd runs them from there.
 
+Bluezone runs only from `/Applications`. Opened anywhere else, its Move to Applications copies it there only when the
+copy's signature is the one you opened, and takes macOS's download quarantine off that copy alone, as you already
+allowed it to open. A copy root owns is replaced only once an administrator agrees.
+
 The controller answers only the app it was installed with, pinned by its code signature, and takes changes only from an
 administrator. Only an update that passed every check below pins a new one.
 

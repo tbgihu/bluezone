@@ -12,7 +12,7 @@ final class Metric: NSStackView {
         alignment = .leading
         spacing = 0
         caption.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        caption.textColor = .secondaryLabelColor
+        caption.textColor = Palette.ink
         addArrangedSubview(value)
         addArrangedSubview(caption)
         setAccessibilityElement(true)
@@ -26,13 +26,13 @@ final class Metric: NSStackView {
         self.caption.stringValue = caption
         let number = Self.font(size: 34, weight: .semibold)
         guard let text, let space = text.lastIndex(of: " ") else {
-            value.attributedStringValue = NSAttributedString(string: "--", attributes: [.font: number, .foregroundColor: NSColor.tertiaryLabelColor])
+            value.attributedStringValue = NSAttributedString(string: "--", attributes: [.font: number, .foregroundColor: Palette.ink])
             setAccessibilityLabel("\(caption): no reading")
             return
         }
         let shown = NSMutableAttributedString(string: String(text[..<space]), attributes: [.font: number, .foregroundColor: NSColor.labelColor])
         shown.append(NSAttributedString(string: "\u{2009}" + text[text.index(after: space)...], attributes: [
-            .font: Self.font(size: 17, weight: .medium), .foregroundColor: NSColor.secondaryLabelColor,
+            .font: Self.font(size: 17, weight: .medium), .foregroundColor: Palette.ink,
         ]))
         value.attributedStringValue = shown
         setAccessibilityLabel("\(caption): \(text)")
@@ -52,13 +52,13 @@ final class Metric: NSStackView {
 /// A small round light before the state line: who drives the fans, at a glance.
 @MainActor
 final class Light: NSView {
-    var color: NSColor = .tertiaryLabelColor { didSet { needsDisplay = true } }
+    var tone: Tone = .neutral { didSet { needsDisplay = true } }
 
     /// As tall as a line of the state, so it sits by the first line however many there are.
     override var intrinsicContentSize: NSSize { NSSize(width: 8, height: 17) }
 
     override func draw(_ dirtyRect: NSRect) {
-        color.setFill()
+        tone.color.setFill()
         NSBezierPath(ovalIn: NSRect(x: 0.5, y: bounds.midY - 3.5, width: 7, height: 7)).fill()
     }
 }
@@ -128,7 +128,7 @@ final class Legend: NSStackView {
 /// each notice in a tinted one.
 @MainActor
 final class Panel: NSView {
-    var tint: NSColor? { didSet { needsDisplay = true } }
+    var tint: Tone? { didSet { needsDisplay = true } }
 
     init(_ content: NSView, insets: NSEdgeInsets) {
         super.init(frame: .zero)
@@ -150,7 +150,7 @@ final class Panel: NSView {
     override func updateLayer() {
         layer?.cornerRadius = 12
         layer?.cornerCurve = .continuous
-        layer?.backgroundColor = (tint?.withAlphaComponent(0.12) ?? NSColor.quaternarySystemFill).cgColor
+        layer?.backgroundColor = (tint?.color.withAlphaComponent(Tone.panel) ?? NSColor.quaternarySystemFill).cgColor
         layer?.borderWidth = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? 1 : 0
         layer?.borderColor = NSColor.separatorColor.cgColor
     }
@@ -197,12 +197,12 @@ final class Notice: NSView {
 
     /// `buttons` are titles and actions, the first one the window's default when `primary`; `extra` is a control
     /// placed after them (a checkbox, a progress bar).
-    func show(symbol name: String, tint: NSColor, title: String?, text: String, buttons: [(String, @MainActor () -> Void)],
+    func show(symbol name: String, tone: Tone, title: String?, text: String, buttons: [(String, @MainActor () -> Void)],
               primary: Bool = false, extra: NSView? = nil) {
         symbol.image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
             ?? NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: nil)
-        symbol.contentTintColor = tint
-        panel.tint = tint
+        symbol.contentTintColor = tone.color
+        panel.tint = tone
         self.title.stringValue = title ?? ""
         self.title.isHidden = title == nil
         if self.text.stringValue != text { self.text.stringValue = text }

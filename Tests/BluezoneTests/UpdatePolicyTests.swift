@@ -75,6 +75,12 @@ import Testing
         #expect(step(false, true, []) == .moveToApplications, "moved there, it replaces the app built from source")
         #expect(step(true, true, enabled) == .takeOver)
         #expect(step(true, true, []) == .takeOver, "never registered beside it: two controllers would fight")
+        let source = Setup.Pin(requirement: "cdhash H\"aa\"", version: "0.2.0")
+        let older = Setup.Pin(requirement: "cdhash H\"bb\"", version: "0.1.9")
+        let newer = Setup.Pin(requirement: "cdhash H\"bb\"", version: "0.2.1")
+        #expect(Setup.step(inApplications: true, fromSource: true, installed: source, this: older, jobs: [])
+                == .older(installed: "0.2.0"), "an older copy never takes over")
+        #expect(Setup.step(inApplications: true, fromSource: true, installed: source, this: newer, jobs: []) == .takeOver)
     }
 
     @Test func aCopyDraggedOverTheInstalledOneIsPinnedUnlessItIsOlder() {

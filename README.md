@@ -22,15 +22,16 @@ You need macOS 27 or later, an Apple silicon Mac with a fan, and an administrato
 
 1. **Download** `Bluezone-<version>.dmg` from the newest [release](https://github.com/tbgihu/bluezone/releases/latest).
 2. **Open it**, and drag **Bluezone** onto **Applications** in the window that appears. Then eject the disk image.
+   Bluezone runs only from Applications: opened from anywhere else, it offers **Move to Applications**.
 3. **Open Bluezone** from Applications. macOS doesn't open it yet: it says **“Bluezone” Not Opened**, as it does for
    every app it can't check with Apple. Click **Done**.
 4. **Allow it.** Open **System Settings › Privacy & Security** and scroll down to **Security**. Next to
    **“Bluezone” was blocked to protect your Mac**, click **Open Anyway**, then **Open Anyway** again, and enter
    your password. Bluezone opens, and macOS won't ask again.
 5. **Allow it in the background.** Bluezone adds its controller, its guard and its updater, and macOS says
-   **Background Items Added**. The window says **Allow Bluezone in Login Items, so it can control the fans**: click
-   **Open Login Items**, turn on **Bluezone** under **Allow in the Background**, and enter your password. Within a
-   few seconds the window shows the chip's temperature and the fan.
+   **Background Items Added**. Bluezone shows the steps: click **Open Login Items**, turn on **Bluezone** in the
+   apps allowed in the background, and enter your password. Bluezone notices by itself, and within a few seconds
+   the window shows the chip's temperature and the fan.
 6. **Check the fan.** Click **Check Fan**. It takes about 20 seconds and proves that Bluezone can control the fan
    and hand it back. Then choose a preset.
 
@@ -62,8 +63,8 @@ Bluezone is built on your Mac, and updates itself from this repository. Then ope
 
 Your settings and history stay, and macOS controls the fans until the new copy runs.
 
-- **To the download:** drag it to Applications over Bluezone, open it, click **Use This Copy** and enter your
-  password. Then do step 5.
+- **To the download:** drag it to Applications over Bluezone, open it, click **Use This Copy**, then **Continue**,
+  and enter your password. Then do step 5. An older copy than the one installed is never used.
 - **To a build from source:** run `make install` in your clone. It asks first, as it replaces the downloaded copy.
 
 ## Presets
@@ -83,7 +84,8 @@ Bluezone updates itself. In **Settings** (`⌘,`), choose **Automatically**, **D
 **Check Now** or **Install Update** to update at once. It installs only versions signed by its publisher, never an
 older one, and if a new version doesn't start, the previous one is put back. Update from Settings rather than by
 copying a new download over Bluezone: if you copy one, open it and click **Use This Copy**. An older copy is never
-used. Built from source, `make update` updates at once too.
+used. Settings says where updates come from: the signed releases for a download, the signed commits of the
+repository you installed from for a build from source. Built from source, `make update` updates at once too.
 
 ## Privacy and security
 
@@ -104,8 +106,8 @@ Built from source, in your clone:
 make uninstall
 ```
 
-Either hands the fans back to macOS, then removes Bluezone and its data (and the clone, for `make uninstall`). It
-lists everything and asks first. If it fails even after a restart,
+Either hands the fans back to macOS, then removes Bluezone and its data (and the clone, for `make uninstall`), and
+puts any other copy of the app in Applications or ~/Applications in the Trash. It lists everything and asks first. If it fails even after a restart,
 [remove Bluezone by hand](SECURITY.md#removing-bluezone-by-hand).
 
 ## License

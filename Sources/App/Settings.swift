@@ -1,6 +1,6 @@
 import AppKit
 
-/// The Settings window (⌘,): how updates arrive, what the updater last did, and the version. Like the main window it
+/// The Settings window (⌘,): how updates arrive and from where, what the updater last did, and the version. Like the main window it
 /// shows only the controller's status, which the main window hands it.
 @MainActor
 final class SettingsController: NSObject {
@@ -18,7 +18,11 @@ final class SettingsController: NSObject {
     private let spinner = NSProgressIndicator()
     private let button = NSButton(title: "Check Now", target: nil, action: nil)
 
-    init(request: @escaping (Request, @escaping @MainActor (String?) -> Void) -> Void) {
+    /// Where updates come from (`UpdateSource`), when it is known.
+    private let source: String?
+
+    init(source: String?, request: @escaping (Request, @escaping @MainActor (String?) -> Void) -> Void) {
+        self.source = source
         self.request = request
         window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
         super.init()
@@ -38,7 +42,7 @@ final class SettingsController: NSObject {
         modes.action = #selector(modeChosen)
         modes.setAccessibilityLabel("Updates")
         about.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        about.textColor = .secondaryLabelColor
+        about.textColor = Palette.ink
         for text in [about, line] { text.widthAnchor.constraint(equalToConstant: 320).isActive = true }
         button.target = self
         button.action = #selector(clicked)
@@ -53,13 +57,20 @@ final class SettingsController: NSObject {
         let version = NSTextField(labelWithString: "\(info["CFBundleShortVersionString"] as? String ?? "") (\(build))")
         version.isSelectable = true
 
-        let grid = NSGridView(views: [
+        var rows: [[NSView]] = [
             [NSTextField(labelWithString: "Updates:"), modes],
             [NSGridCell.emptyContentView, about],
             [NSGridCell.emptyContentView, line],
             [NSGridCell.emptyContentView, action],
-            [NSTextField(labelWithString: "Version:"), version],
-        ])
+        ]
+        if let source {
+            let from = NSTextField(wrappingLabelWithString: source)
+            from.isSelectable = true
+            from.widthAnchor.constraint(equalToConstant: 320).isActive = true
+            rows.append([NSTextField(labelWithString: "Updates from:"), from])
+        }
+        rows.append([NSTextField(labelWithString: "Version:"), version])
+        let grid = NSGridView(views: rows)
         grid.rowAlignment = .firstBaseline
         grid.column(at: 0).xPlacement = .trailing
         grid.columnSpacing = 8

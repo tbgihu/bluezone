@@ -615,49 +615,6 @@ final class CurveView: NSView {
     #endif
 }
 
-/// The chart's colours, for the window's panel in light and dark. Each line keeps its own whatever is chosen. They
-/// were chosen together with a validator: every two of them, the dot's gold included, are told apart with full
-/// colour vision (OKLab ΔE 15 or more) and with any of the three colour blindnesses (8 or more, simulated at full
-/// severity), and each is 3:1 or more on the panel, the axes' ink 4.5:1 or more (WCAG). macOS's is grey, as it is the
-/// one curve that isn't Bluezone's. The dashes tell the lines apart without colour (`LineStyle`).
-@MainActor
-enum Palette {
-    static let blue = pair(0x007AFF, 0x0A84FF)
-    /// The operating point. Gold is too light for a light panel, so the dot has a darker edge, and its guides take it.
-    static let gold = pair(0xF0A800, 0xFFB300)
-    static let goldEdge = pair(0xA86A00, 0xFFB300)
-    private static let teal = pair(0x147D6E, 0x50DCAA)
-    private static let magenta = pair(0xC724B1, 0xEF73CD)
-    private static let grey = pair(0x48484C, 0x8E8E93)
-
-    static func color(_ preset: Preset) -> NSColor {
-        switch preset {
-        case .off: grey
-        case .sustained: blue
-        case .everyday: teal
-        case .custom: magenta
-        }
-    }
-
-    /// Axis text: secondary label colour is 3.9:1 on a light panel, so a touch darker.
-    static let ink = NSColor(name: nil) { appearance in
-        let high = appearance.bestMatch(from: [.accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua]) != nil
-        return dark(appearance) ? .white.withAlphaComponent(high ? 0.8 : 0.6) : .black.withAlphaComponent(high ? 0.8 : 0.6)
-    }
-
-    private nonisolated static func dark(_ appearance: NSAppearance) -> Bool {
-        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-    }
-
-    private static func pair(_ light: Int, _ dark: Int) -> NSColor {
-        NSColor(name: nil) { appearance in
-            let hex = self.dark(appearance) ? dark : light
-            return NSColor(srgbRed: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255,
-                           blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
-        }
-    }
-}
-
 /// How a line is drawn, in the plot and in its legend key alike: the chosen one thick and solid, each other one thin
 /// in its own dashes.
 @MainActor

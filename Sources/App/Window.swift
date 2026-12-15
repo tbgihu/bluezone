@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 
 /// Bluezone's main window: the live readings and who drives the fans, anything that needs attention, the preset, its
 /// curve beside the others, and a new version waiting to be installed. Everything it shows comes from the controller's status, once a second; every change
@@ -26,6 +27,13 @@ final class WindowController: NSObject, NSWindowDelegate {
     private let light = Light()
     private let state = NSTextField(wrappingLabelWithString: "")
     private let problem = Notice()
+    /// What was done about other copies of the app at launch (`Move.tidy`), until dismissed.
+    private let told = Notice()
+    private var tidied: (text: String, newer: Copies.Copy?)?
+    /// The guide on the window, while it is shown.
+    private var guide: WalkthroughSheet?
+    /// The Login Items guide was put off: it opens again only from its button.
+    private var putOff = false
     private let refused = Notice()
     private let findings = Notice()
     private let notify = NSButton(checkboxWithTitle: "Notify me of findings", target: nil, action: nil)
@@ -67,7 +75,11 @@ final class WindowController: NSObject, NSWindowDelegate {
     func start() { connection.start() }
 
     func showSettings() {
-        let settings = self.settings ?? SettingsController { [weak self] request, reply in self?.request(request, then: reply) }
+        let source = notifies ? UpdateSource.line(downloaded: Jobs.downloaded, gitConfig: try? String(
+            contentsOf: Paths.clone.appending(path: ".git/config"), encoding: .utf8)) : nil
+        let settings = self.settings ?? SettingsController(source: source) { [weak self] request, reply in
+            self?.request(request, then: reply)
+        }
         self.settings = settings
         settings.show(status)
         settings.window.makeKeyAndOrderFront(nil)
@@ -85,7 +97,7 @@ final class WindowController: NSObject, NSWindowDelegate {
         metrics.alignment = .top
 
         state.font = .systemFont(ofSize: NSFont.systemFontSize)
-        state.textColor = .secondaryLabelColor
+        state.textColor = Palette.ink
         state.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         let stateRow = NSStackView(views: [light, state])
         stateRow.alignment = .top
@@ -111,7 +123,7 @@ final class WindowController: NSObject, NSWindowDelegate {
         for (index, preset) in Preset.allCases.enumerated() { presets.setToolTip(preset.summary, forSegment: index) }
 
         summary.font = .systemFont(ofSize: NSFont.systemFontSize)
-        summary.textColor = .secondaryLabelColor
+        summary.textColor = Palette.ink
 
         chart.onEdit = { [weak self] curve in self?.edited(curve) }
         chart.onSeries = { [weak self] series in self?.legend.show(series) }
@@ -127,13 +139,13 @@ final class WindowController: NSObject, NSWindowDelegate {
 
         updates = buildUpdates()
 
-        let stack = NSStackView(views: [metrics, stateRow, problem, refused, check, findings, presets, summary, box] + updates)
+        let stack = NSStackView(views: [metrics, stateRow, problem, told, refused, check, findings, presets, summary, box] + updates)
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 0
         stack.edgeInsets = NSEdgeInsets(top: 18, left: 24, bottom: 18, right: 24)
         stack.setHuggingPriority(.defaultLow, for: .vertical)
-        for (view, after) in [(metrics, 6), (stateRow, 18), (problem, 14), (refused, 14), (check, 14), (findings, 14), (presets, 10),
+        for (view, after) in [(metrics, 6), (stateRow, 18), (problem, 14), (told, 14), (refused, 14), (check, 14), (findings, 14), (presets, 10),
                               (summary, 14), (box, 14), (updates[0], 12)] as [(NSView, CGFloat)] {
             stack.setCustomSpacing(after, after: view)
         }
@@ -173,12 +185,72 @@ final class WindowController: NSObject, NSWindowDelegate {
         render()
     }
 
-    /// While the controller restarts, the window stays as it is, without readings or anything to click.
+    /// While the controller restarts, the window stays as it is, without readings or anything to click. Waiting
+    /// for Login Items opens its guide, unless it was put off.
     private func lost(_ why: Unreachable) {
         if why != .connecting { status = nil }
         unreachable = why
         chosen = nil
         render()
+        if why == .loginItems, !putOff, let guide = why.guide { show(guide.guide) }
+    }
+
+    /// Says what was done about other copies of the app at launch.
+    func tell(_ tidied: (text: String, newer: Copies.Copy?)) {
+        self.tidied = tidied
+        render()
+    }
+
+    /// Shows `guide` as a sheet, which closes by itself once what it asks for is done.
+    func show(_ guide: Walkthrough) {
+        guard self.guide == nil else { return }
+        let sheet: WalkthroughSheet
+        switch guide.kind {
+        case .loginItems:
+            sheet = WalkthroughSheet(guide, perform: { _ in SMAppService.openSystemSettingsLoginItems() }, done: Jobs.allowed)
+        case .administrator(let command):
+            let step = Jobs.step()
+            sheet = WalkthroughSheet(guide, perform: { [weak self] sheet in
+                sheet.wait("Waiting for macOS…")
+                Privileged.run(command) { why in
+                    switch why {
+                    case nil:
+                        sheet.close(done: true)
+                        if command == "takeover" { Jobs.register() }
+                    case ""?:
+                        sheet.wait(nil)                                  // the password prompt was cancelled
+                    case let why?:
+                        sheet.close()
+                        self?.alert("Bluezone couldn’t switch to this copy.", why)
+                    }
+                }
+            }, done: { Jobs.step() != step })
+        case .moveByHand:
+            sheet = WalkthroughSheet(guide, perform: { _ in NSWorkspace.shared.open(Paths.app.deletingLastPathComponent()) },
+                               done: Move.movedByHand)
+        }
+        self.guide = sheet
+        sheet.begin(on: window) { [weak self] done in
+            self?.guide = nil
+            if guide.kind == .loginItems, !done { self?.putOff = true }
+            if guide.kind == .moveByHand, done { Move.open(Paths.app) }
+        }
+    }
+
+    /// Moves this copy to Applications, or walks you through dragging it there when it can't.
+    private func moveToApplications() {
+        Move.toApplications { [weak self] why in
+            guard let why else { return }                                // the password prompt was cancelled
+            NSLog("Bluezone: \(why)")
+            self?.show(.moveByHand)
+        }
+    }
+
+    private func alert(_ message: String, _ why: String) {
+        let alert = NSAlert()
+        alert.messageText = message
+        alert.informativeText = why
+        alert.beginSheetModal(for: window)
     }
 
     private func render() {
@@ -203,7 +275,7 @@ final class WindowController: NSObject, NSWindowDelegate {
         state.superview?.isHidden = status == nil && !connecting
         if connecting {
             state.stringValue = Unreachable.connecting.text
-            light.color = .tertiaryLabelColor
+            light.tone = .neutral
         } else if let status {
             showState(status)
         }
@@ -211,11 +283,28 @@ final class WindowController: NSObject, NSWindowDelegate {
         // What needs attention.
         problem.isHidden = unreachable == nil || connecting
         if let unreachable, !connecting {
-            problem.show(symbol: "exclamationmark.triangle.fill", tint: .systemOrange, title: nil, text: unreachable.text,
-                         buttons: unreachable.action.map { [($0.title, $0.perform)] } ?? [])
+            var buttons: [(String, @MainActor () -> Void)] = unreachable.action.map { [($0.title, $0.perform)] } ?? []
+            if let (title, walkthrough) = unreachable.guide {
+                let show: @MainActor () -> Void = { [weak self] in self?.show(walkthrough) }
+                buttons = [(title, show)]
+            }
+            if unreachable == .moveToApplications {
+                buttons = [("Move to Applications", { [weak self] in self?.moveToApplications() })]
+            }
+            problem.show(symbol: "exclamationmark.triangle.fill", tone: .attention, title: nil, text: unreachable.text,
+                         buttons: buttons)
+        }
+        told.isHidden = tidied == nil
+        if let tidied {
+            var buttons: [(String, @MainActor () -> Void)] = [("Dismiss", { [weak self] in
+                self?.tidied = nil
+                self?.render()
+            })]
+            if let newer = tidied.newer { buttons.insert(("Use It", { Move.open(newer.url) }), at: 0) }
+            told.show(symbol: "info.circle.fill", tone: .neutral, title: nil, text: tidied.text, buttons: buttons)
         }
         refused.isHidden = refusal == nil
-        if let refusal { refused.show(symbol: "exclamationmark.circle.fill", tint: .systemRed, title: nil, text: refusal, buttons: []) }
+        if let refusal { refused.show(symbol: "exclamationmark.circle.fill", tone: .failure, title: nil, text: refusal, buttons: []) }
         renderCheck(status)
         renderFindings(status)
 
@@ -258,20 +347,20 @@ final class WindowController: NSObject, NSWindowDelegate {
         let fans = status.fans.count > 1 ? "fans" : "fan"
         if pending > 0, let chosen {
             state.stringValue = chosen == .off ? "Handing the \(fans) back to macOS…" : "Applying…"
-            light.color = .tertiaryLabelColor
+            light.tone = .neutral
         } else if status.handingBack && handingBack >= 3 {
             state.stringValue = "Bluezone couldn’t hand the \(fans) back to macOS. Restart the Mac."
-            light.color = .systemRed
+            light.tone = .failure
         } else if status.handingBack {
             state.stringValue = "Handing the \(fans) back to macOS…"
-            light.color = .tertiaryLabelColor
+            light.tone = .neutral
         } else {
             state.stringValue = Format.state(status)
-            light.color = switch status.state {
-            case .controlling, .acquiring, .checking: Palette.blue
-            case .held: .systemOrange
-            case .unsupported: .systemRed
-            case .off, .asleep, .stopped: .tertiaryLabelColor
+            light.tone = switch status.state {
+            case .controlling, .acquiring, .checking: .accent
+            case .held: .attention
+            case .unsupported: .failure
+            case .off, .asleep, .stopped: .neutral
             }
         }
     }
@@ -287,7 +376,7 @@ final class WindowController: NSObject, NSWindowDelegate {
         let again = ("Try Again", { [weak self] in self?.runCheck() }) as (String, @MainActor () -> Void)
         switch found.state {
         case .needed:
-            check.show(symbol: "fan.fill", tint: Palette.blue, title: "Check the \(fan) to start",
+            check.show(symbol: "fan.fill", tone: .accent, title: "Check the \(fan) to start",
                        text: "This tests that Bluezone can control the \(fan) and hand \(it) back. It takes about 20 seconds and gets loud briefly.",
                        buttons: [("Check \(fan.capitalized)", again.1)], primary: true)
         case .running, .passed:
@@ -298,14 +387,14 @@ final class WindowController: NSObject, NSWindowDelegate {
                 progress.isIndeterminate = true
                 progress.startAnimation(nil)
             }
-            check.show(symbol: "fan.fill", tint: Palette.blue, title: "Checking the \(fan)", text: (found.step ?? "Starting") + "…", buttons: [], extra: progress)
+            check.show(symbol: "fan.fill", tone: .accent, title: "Checking the \(fan)", text: (found.step ?? "Starting") + "…", buttons: [], extra: progress)
         case .failed:
             var buttons = [again]
             if let report = found.report { buttons.append(("Report…", { [weak self] in self?.showReport(report) })) }
-            check.show(symbol: "exclamationmark.triangle.fill", tint: .systemOrange, title: "The \(fan) check failed",
+            check.show(symbol: "exclamationmark.triangle.fill", tone: .attention, title: "The \(fan) check failed",
                        text: found.reason ?? "", buttons: buttons)
         case .inconclusive:
-            check.show(symbol: "questionmark.circle.fill", tint: .systemGray, title: "The \(fan) check didn’t finish",
+            check.show(symbol: "questionmark.circle.fill", tone: .neutral, title: "The \(fan) check didn’t finish",
                        text: found.reason ?? "", buttons: [again], primary: true)
         }
     }
@@ -337,7 +426,7 @@ final class WindowController: NSObject, NSWindowDelegate {
             buttons.append(("Dismiss", { [weak self] in for finding in fresh { self?.request(.acknowledge(finding.id)) } }))
         }
         notify.state = status.notify ? .on : .off
-        findings.show(symbol: "nose", tint: fresh.isEmpty ? .secondaryLabelColor : .systemOrange, title: "sniffler",
+        findings.show(symbol: "nose", tone: fresh.isEmpty ? .quiet : .attention, title: "sniffler",
                       text: found.map(\.text).joined(separator: "\n\n"), buttons: buttons, extra: notify)
     }
 

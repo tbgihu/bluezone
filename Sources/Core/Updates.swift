@@ -118,3 +118,37 @@ public enum UpdatePolicy {
         }
     }
 }
+
+/// Where updates come from, as Settings says it: a downloaded copy from the signed releases, one built from source
+/// from the signed commits of the repository it was installed from (its copy of the source's `origin`).
+public enum UpdateSource {
+    /// Settings' "Updates from" line; nil when it can't be told.
+    public static func line(downloaded: Bool, gitConfig: String?) -> String? {
+        if downloaded { return "Signed releases on " + plain(Paths.repository) }
+        guard let origin = gitConfig.flatMap(origin(in:)) else { return nil }
+        return origin.hasPrefix("/") ? "Signed commits in \(origin)" : "Signed commits on " + plain(origin)
+    }
+
+    /// The URL of the remote `origin` in the text of a git config file.
+    public static func origin(in config: String) -> String? {
+        var inOrigin = false
+        for raw in config.split(whereSeparator: \.isNewline) {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.hasPrefix("[") {
+                inOrigin = line.replacingOccurrences(of: " ", with: "") == "[remote\"origin\"]"
+            } else if inOrigin, let equals = line.firstIndex(of: "="),
+                      line[..<equals].trimmingCharacters(in: .whitespaces) == "url" {
+                let url = line[line.index(after: equals)...].trimmingCharacters(in: .whitespaces)
+                return url.isEmpty ? nil : url
+            }
+        }
+        return nil
+    }
+
+    /// An address without its scheme or `.git`: github.com/tbgihu/bluezone.
+    private static func plain(_ url: String) -> String {
+        var text = url.replacingOccurrences(of: #"^[a-z+]+://"#, with: "", options: .regularExpression)
+        if text.hasSuffix(".git") { text.removeLast(4) }
+        return text
+    }
+}

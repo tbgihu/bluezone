@@ -25,7 +25,7 @@ final class ReportSheet: NSObject {
         var words = "Nothing is sent until you submit the issue on GitHub, where it is public."
         if link.cut { words += " The issue holds only the start: copy the report to add the rest." }
         let about = NSTextField(wrappingLabelWithString: words)
-        about.textColor = .secondaryLabelColor
+        about.textColor = Palette.ink
         about.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
         let scroll = NSTextView.scrollableTextView()

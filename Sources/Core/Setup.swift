@@ -29,7 +29,8 @@ public enum Setup {
         /// Bluezone is installed from source: this copy takes over once an administrator agrees, as two
         /// controllers would fight over the fans.
         case takeOver
-        /// This copy replaced a newer installed version: it is never pinned by itself.
+        /// This copy replaced a newer installed version, downloaded or built from source: it is never pinned, and
+        /// never takes over.
         case older(installed: String)
         /// A job isn't registered yet: register them all.
         case register
@@ -43,11 +44,11 @@ public enum Setup {
     /// `installed` is the pinned app, `this` this copy (nil when its signature doesn't verify).
     public static func step(inApplications: Bool, fromSource: Bool, installed: Pin?, this: Pin?, jobs: [Job]) -> Step {
         if !inApplications { return .moveToApplications }
-        if fromSource { return .takeOver }
         let other = installed.flatMap { installed in this.map { $0.requirement != installed.requirement } } ?? false
         if other, let installed, let this, isOlder(this.version, than: installed.version) {
             return .older(installed: installed.version)
         }
+        if fromSource { return .takeOver }
         if jobs.contains(where: { $0 == .notRegistered || $0 == .notFound }) { return .register }
         if jobs.contains(.requiresApproval) { return .approve }
         return other ? .replaced : .ready

@@ -4,6 +4,26 @@ All notable changes to Bluezone are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Bluezone uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.1.1 - 2026-12-15
+
+Download `Bluezone-0.1.1.dmg` and drag it to Applications over Bluezone, or let Bluezone update itself. See
+[Switch between the two](https://github.com/tbgihu/bluezone#switch-between-the-two) in the README.
+
+### Added
+
+- **Move to Applications**: opened from the disk image or any other folder, Bluezone moves itself to Applications
+  and opens from there.
+- Step-by-step sheets for allowing Bluezone in Login Items, for using a new copy with an administrator's password,
+  and for dragging Bluezone to Applications by hand. Each closes by itself once the step is done.
+- Settings says where updates come from.
+
+### Changed
+
+- Older copies of Bluezone in Applications or ~/Applications go to the Trash, and only one copy runs at a time.
+  Uninstalling puts them in the Trash too.
+- An older download never replaces a newer version built from source.
+- Secondary text, warnings and the state light have more contrast in light mode.
+
 ## 0.1.0 - 2026-12-14
 
 The first release. Download `Bluezone-0.1.0.dmg`, drag Bluezone to Applications, and follow the steps in the

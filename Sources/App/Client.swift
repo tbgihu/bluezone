@@ -165,6 +165,12 @@ enum Jobs {
         return done
     }
 
+    /// Whether macOS lets the controller run: you allowed it in Login Items.
+    static func allowed() -> Bool {
+        if downloaded { return Walkthrough.allowed(Paths.jobs.map { status(of: $0) }) }
+        return SMAppService.statusForLegacyPlist(at: Paths.launchDaemon) != .requiresApproval
+    }
+
     private static func status(of label: String) -> Setup.Job {
         switch SMAppService.daemon(plistName: "\(label).plist").status {
         case .enabled: .enabled
@@ -175,10 +181,11 @@ enum Jobs {
     }
 }
 
-/// Runs this app's `system.sh <command>` as root, once macOS has asked for an administrator's password, then `done`.
-/// What went wrong, if anything, is shown in an alert; a cancelled password prompt says nothing.
+/// Runs this app's `system.sh <command>` as root, once macOS has asked for an administrator's password, then `done`
+/// with how it went: nil when it was done, else what went wrong in the script's words, or "" when the password
+/// prompt was cancelled.
 enum Privileged {
-    static func run(_ command: String, then done: @escaping @MainActor @Sendable () -> Void) {
+    static func run(_ command: String, then done: @escaping @MainActor @Sendable (String?) -> Void) {
         let script = Bundle.main.bundleURL.appending(path: "Contents/Resources/scripts/system.sh").path
         let source = "do shell script \"/bin/zsh -f \" & quoted form of \"\(script)\" & \" \(command) 2>&1\" "
             + "with administrator privileges"
@@ -199,16 +206,8 @@ enum Privileged {
             } catch {
                 said = error.localizedDescription
             }
-            let result = (code, said)
-            await MainActor.run {
-                if result.0 != 0, !result.1.contains("(-128)") {               // -128: the prompt was cancelled
-                    let alert = NSAlert()
-                    alert.messageText = "Bluezone couldn’t switch to this copy."
-                    alert.informativeText = Self.why(result.1)
-                    alert.runModal()
-                }
-                done()
-            }
+            let result: String? = code == 0 ? nil : said.contains("(-128)") ? "" : Self.why(said)  // -128: cancelled
+            await MainActor.run { done(result) }
         }
     }
 
@@ -278,7 +277,7 @@ enum Unreachable: Equatable {
         case .otherCopy:
             "This isn’t the installed copy of Bluezone."
         case .moveToApplications:
-            "Move Bluezone to Applications, then open it there."
+            "Bluezone runs only from the Applications folder. Move it there to use it."
         case .takeOver:
             "Bluezone is installed from source. Use this copy instead? Your settings and history stay."
         case .replaced:
@@ -297,26 +296,26 @@ enum Unreachable: Equatable {
         }
     }
 
+    /// The sheet that walks you through fixing it, and the button that opens it, when it takes steps of yours. The
+    /// window moves a copy to Applications itself (`Move`).
+    var guide: (title: String, guide: Walkthrough)? {
+        switch self {
+        case .loginItems: ("Allow in Login Items…", .loginItems)
+        case .takeOver: Walkthrough.administrator(.takeOver).map { ("Use This Copy…", $0) }
+        case .replaced: Walkthrough.administrator(.replaced).map { ("Use This Copy…", $0) }
+        default: nil
+        }
+    }
+
     /// The button that fixes it, when a click can.
     var action: (title: String, perform: @MainActor () -> Void)? {
         switch self {
-        case .loginItems:
-            ("Open Login Items", { SMAppService.openSystemSettingsLoginItems() })
         case .otherCopy:
-            ("Open Installed Bluezone", {
-                // A second instance: this one, of the same identifier, quits as the installed one opens.
-                let configuration = NSWorkspace.OpenConfiguration()
-                configuration.createsNewApplicationInstance = true
-                NSWorkspace.shared.openApplication(at: Paths.app, configuration: configuration)
-                NSApp.terminate(nil)
-            })
-        case .takeOver:
-            ("Use This Copy", { Privileged.run("takeover") { Jobs.register() } })
-        case .replaced:
-            ("Use This Copy", { Privileged.run("adopt") {} })
+            ("Open Installed Bluezone", { Move.open(Paths.app) })
         case .older:
             ("Download Bluezone", { NSWorkspace.shared.open(Paths.releases) })
-        case .notInstalled, .connecting, .notAnswering, .refused, .moveToApplications, .unregistered:
+        case .notInstalled, .connecting, .notAnswering, .refused, .unregistered, .loginItems, .takeOver, .replaced,
+             .moveToApplications:
             nil
         }
     }

@@ -20,11 +20,12 @@ readonly daemons=$destdir/Library/LaunchDaemons                   # $controller.
 readonly support="$destdir/Library/Application Support/Bluezone"  # root:wheel 0755, written only as root
 readonly config=$support/config.json                              # written only by the controller
 readonly requirement=$support/client.requirement                  # the app's code requirement (cdhash), from install
-readonly pinned_version=$support/client.version                   # a downloaded app's version, pinned with it
+readonly pinned_version=$support/client.version                   # the installed app's version, recorded with it
 readonly signers=$support/allowed_signers                         # the publisher's keys, pinned at install, root:wheel
 readonly clone=$support/source                                    # the root-owned clone updates are built from
 readonly updates=$support/update                                  # request, status.json, lock and cache/
-readonly stage=$updates/stage                                     # a version built and not installed yet
+readonly source_stage=$updates/stage                              # a commit built from source, not installed yet
+readonly release_stage=$updates/release                           # a release's app, downloaded, not installed yet
 readonly previous=$updates/previous                               # the version an install replaces, until it runs
 readonly records=$support/history                                 # sniffler's history, written by the controller
 readonly logs=$destdir/Library/Logs/Bluezone                      # update.log
@@ -46,6 +47,10 @@ readonly sums=SHA256SUMS
 # Whether Bluezone was installed from a downloaded disk image: its jobs run from inside the app, and it updates from
 # the releases, not from a copy of the source.
 downloaded() { [[ -d $bundled && ! -d $clone/.git ]] }
+
+# Where a version waits to be installed: each kind of install has its own stage, so neither ever installs the
+# other's. Installing from source over a downloaded install sets it to $source_stage.
+if downloaded; then stage=$release_stage; else stage=$source_stage; fi
 
 # Whether anything of an install from source is there: its programs, its jobs or its copy of the source.
 from_source() {
@@ -480,13 +485,14 @@ place_app() {
 }
 
 # Moves the installed version to $previous, and the new app ($app.new) and its controller, guard, code requirement,
-# jobs and source (<commit>, <pin>) into place. A downloaded app it replaces waits in $previous with its pin.
+# version, jobs and source (<commit>, <pin>) into place. A downloaded app it replaces waits in $previous with its pin.
 swap() {
   if [[ -f $helper ]]; then
     git -C $clone rev-parse HEAD > $previous/commit && mv $helper $previous/bluezoned || return 1
     if [[ -f $guard_helper ]]; then cp $guard_helper $previous/bluezone-guard || return 1; fi
     if [[ -d $app ]]; then mv $app $previous/Bluezone.app || return 1; fi
     if [[ -f $requirement ]]; then mv $requirement $previous/client.requirement || return 1; fi
+    if [[ -f $pinned_version ]]; then mv $pinned_version $previous/client.version || return 1; fi
   elif ${replacing:-false}; then
     mv $app $previous/Bluezone.app || return 1
     if [[ -f $requirement ]]; then mv $requirement $previous/client.requirement || return 1; fi
@@ -495,6 +501,8 @@ swap() {
   rm -rf $app && mv $app.new $app \
     && git -C $clone checkout --quiet --detach $1 \
     && print -r -- $2 > $requirement.new && chmod 644 $requirement.new && mv $requirement.new $requirement \
+    && print -r -- $(version_of $app) > $pinned_version.new && chmod 644 $pinned_version.new \
+    && mv $pinned_version.new $pinned_version \
     && put $app/Contents/MacOS/bluezoned $helper 755 \
     && put $app/Contents/MacOS/bluezone-guard $guard_helper 755 \
     && put_jobs
@@ -515,7 +523,7 @@ restore() {
       return 2
     fi
     stop_job $guard_job || true                                   # after the release: no controller holds a fan
-    rm -rf $app $app.new $helper $guard_helper $requirement \
+    rm -rf $app $app.new $helper $guard_helper $requirement $pinned_version \
       $daemons/$controller.plist $daemons/$updater.plist $daemons/$guard_job.plist
     if [[ -d $previous/Bluezone.app ]]; then
       mv $previous/Bluezone.app $app
@@ -535,6 +543,8 @@ restore() {
   if [[ -f $previous/bluezoned ]]; then
     if [[ -d $previous/Bluezone.app ]]; then rm -rf $app && mv $previous/Bluezone.app $app; fi
     if [[ -f $previous/client.requirement ]]; then mv $previous/client.requirement $requirement; fi
+    rm -f $pinned_version                                         # a version from before it was recorded has none
+    if [[ -f $previous/client.version ]]; then mv $previous/client.version $pinned_version; fi
     mv $previous/bluezoned $helper
     if [[ -f $previous/bluezone-guard ]]; then put $previous/bluezone-guard $guard_helper 755; fi
     git -C $clone checkout --quiet --detach $(<$previous/commit)

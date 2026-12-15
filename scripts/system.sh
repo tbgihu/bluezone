@@ -14,7 +14,7 @@
 #   system.sh takeover
 #       run from a downloaded app in /Applications, when an install from source is there: stops its controller,
 #       which hands the fans to macOS, and removes its programs, jobs and copy of the source, keeping the settings
-#       and history. The app then registers its own jobs.
+#       and history. The app then registers its own jobs. A copy older than the version installed is refused.
 #   system.sh adopt
 #       run from a downloaded app dragged over the installed one: makes it root's and pins it, unless it is older
 #       than the version pinned, and restarts the controller from it.
@@ -31,6 +31,7 @@ install() {
   local bundle=$1 commit=$2 source=$3
   [[ -d $support ]] || fresh=true
   downloaded && replacing=true
+  stage=$source_stage
   working "Installing Bluezone"
   lock
   mkdir -p $updates $logs
@@ -44,7 +45,7 @@ install() {
     || { rm -f $signers.new; refuse "$shipped_signers holds no signing key, so updates couldn't be checked." }
   if ${replacing:-false} && [[ -f $signers ]]; then cp -p $signers $signers.kept; fi
   chmod 644 $signers.new && chown root:wheel $signers.new && mv $signers.new $signers
-  rm -f $updates/request $updates/status.json                    # about the version installed before
+  rm -rf $updates/request $updates/status.json $release_stage      # about the version installed before
   record "install $commit, with updates from $source"
   stage_build $commit || exit 1
   local placed=0
@@ -75,13 +76,18 @@ hand_back() {
 takeover() {
   [[ -d $bundled ]] || refuse "Bluezone in Applications isn't a downloaded copy."
   from_source || { finished "Bluezone isn't installed from source."; exit 0 }
+  local version=$(version_of $app)
+  if [[ -f $pinned_version ]] && newer "$(<$pinned_version)" "$version"; then
+    refuse "This copy is Bluezone $version, older than the installed $(<$pinned_version). Nothing was changed."
+  fi
   working "Switching to this copy of Bluezone"
   told=true                                                       # what it refuses with says to restart
   stop_job $updater || true                                       # its own exit hands back the fans
   lock
   hand_back "Nothing was changed."
   rm -rf $helper $guard_helper $daemons/$controller.plist $daemons/$updater.plist $daemons/$guard_job.plist \
-    $clone $requirement $pinned_version $signers $stage $previous $updates/{request,status.json,cache}
+    $clone $requirement $pinned_version $signers $source_stage $release_stage $previous \
+    $updates/{request,status.json,cache}
   record "switched to the downloaded app"
   finished "Bluezone now runs from this copy, once you allow it in Login Items."
 }

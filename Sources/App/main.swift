@@ -54,8 +54,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller = WindowController(connection: connection, notifies: notifies)
     }
 
+    /// One copy runs at a time, and a downloaded one only from /Applications: the others are put in the Trash, and
+    /// a copy elsewhere opens the one there instead (`Move`).
     func applicationDidFinishLaunching(_ notification: Notification) {
-        if connection is Client { Jobs.register() }
+        if connection is Client {
+            if Move.yieldToRunning() { return NSApp.terminate(nil) }
+            switch Jobs.downloaded ? Move.tidy() : .nothing {
+            case .leaving: return
+            case .tell(let text, let newer): controller.tell((text, newer))
+            case .nothing: break
+            }
+            Jobs.register()
+        }
         controller.start()
         controller.window.makeKeyAndOrderFront(nil)
         NSApp.activate()

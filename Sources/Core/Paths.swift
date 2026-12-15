@@ -47,7 +47,8 @@ public enum Paths {
     public static var check: URL { support.appending(path: "check.json") }
     /// The app's code requirement (`cdhash H"…"`), written at install: the only client the controller answers.
     public static var requirement: URL { support.appending(path: "client.requirement") }
-    /// A downloaded app's version, pinned with its requirement: no copy dragged over it that is older is pinned.
+    /// The installed app's version, recorded with its requirement by whatever installed it: no copy older than it is
+    /// pinned or takes over.
     public static var pinnedVersion: URL { support.appending(path: "client.version") }
     /// The keys updates must be signed by, pinned at install: written by root, and by no update.
     public static var signers: URL { support.appending(path: "allowed_signers") }
@@ -55,6 +56,8 @@ public enum Paths {
     public static var updateRequest: URL { support.appending(path: "update/request") }
     /// How the updater's last run went (`UpdateStatus`), written by the updater.
     public static var updateStatus: URL { support.appending(path: "update/status.json") }
+    /// An install from source's copy of the source, which updates are built from.
+    public static var clone: URL { support.appending(path: "source", directoryHint: .isDirectory) }
     /// sniffler's minute records, daily aggregates and state.
     public static var history: URL { support.appending(path: "history", directoryHint: .isDirectory) }
 

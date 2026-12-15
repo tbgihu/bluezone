@@ -23,10 +23,15 @@ enum Snapshot {
             // The smallest window, where the words have the least room.
             for (state, pose) in poses where smallest.contains(state) { shootMain(state, pose, smallest: true) }
             for (state, status) in settings {
-                let controller = SettingsController { _, _ in }
+                let controller = SettingsController(source: "Signed releases on github.com/tbgihu/bluezone") { _, _ in }
                 controller.window.appearance = NSAppearance(named: appearance)
                 controller.show(status)
                 shoot(controller.window, "settings-\(state)")
+            }
+            for (state, guide) in guides {
+                let sheet = WalkthroughSheet(guide, perform: { _ in }, done: { false })
+                sheet.window.appearance = NSAppearance(named: appearance)
+                shoot(sheet.window, "guide-\(state)")
             }
             let long = Array(repeating: FakeController.report, count: 6).joined(separator: "\n")
             for (state, report) in [("report", FakeController.report), ("report-long", long)] {
@@ -36,6 +41,11 @@ enum Snapshot {
             }
         }
     }
+
+    private static let guides: [(String, Walkthrough)] = [
+        ("login-items", .loginItems), ("takeover", Walkthrough.administrator(.takeOver)!),
+        ("adopt", Walkthrough.administrator(.replaced)!), ("move", .moveByHand),
+    ]
 
     private static let smallest = ["custom-selected", "check-needed", "check-failed", "update-waiting", "sustained-all", "finding"]
 
@@ -118,6 +128,11 @@ enum Snapshot {
         ("connecting", { $0.pose(status(.controlling, .sustained, temperature: 83.4, percent: 70), unreachable: .connecting) }),
         ("not-answering", { $0.pose(nil, unreachable: .notAnswering) }),
         ("error", { $0.pose(nil, unreachable: .loginItems) }),
+        ("move", { $0.pose(nil, unreachable: .moveToApplications) }),
+        ("tidied", { controller in
+            controller.pose(status(.controlling, .sustained, temperature: 83.4, percent: 70))
+            controller.tell(("An older copy of Bluezone, in ~/Applications, is in the Trash.", newer: nil))
+        }),
         ("unsupported", { $0.pose(Status(state: .unsupported, reason: "This Mac has no fan.", version: "0.1.0")) }),
         ("held", { controller in
             var held = status(.held, .everyday, temperature: 71.3, percent: 31)

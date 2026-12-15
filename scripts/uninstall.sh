@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Removes Bluezone from this Mac: the controller first, which hands the fans to macOS, then the app, the updater,
-# the settings, sniffler's history, the copy of the source updates are built from, and the logs; then this clone, to
-# the Trash. Lists all of it and asks you to type `uninstall` first; --yes doesn't ask (for scripts). The removal
+# the settings, sniffler's history, the copy of the source updates are built from, and the logs; then any other copy
+# of the app in /Applications or ~/Applications, and this clone, to the Trash. Lists all of it and asks you to type `uninstall` first; --yes doesn't ask (for scripts). The removal
 # runs as root (system.sh), so sudo asks for your password. A clone holding work that isn't on GitHub is kept, and
 # it says why. Without a clone, Bluezone's own copy of this script does the same; a downloaded Bluezone keeps it in
 # the app:
@@ -62,6 +62,14 @@ if [[ -n $remove_clone ]]; then
 fi
 
 readonly here=${0:A:h:h}
+# Other copies of the app, found by its bundle identifier at the top of /Applications and ~/Applications.
+copies=()
+for other in $app:h/*.app(N) $destdir$HOME/Applications/*.app(N); do
+  if [[ $other != $app && $(plutil -extract CFBundleIdentifier raw $other/Contents/Info.plist 2>/dev/null) == $identifier ]]
+  then
+    copies+=($other)
+  fi
+done
 removes=()
 [[ -e $app ]] && removes+=("the app")
 [[ -e $helper || -e $daemons/$controller.plist || -d $bundled ]] \
@@ -70,6 +78,7 @@ removes=()
 [[ -e $support ]] && removes+=("the settings and the copy of the source")
 [[ -e $logs || -e $newsyslog ]] && removes+=("the logs")
 installed=$(( $#removes ))
+for other in $copies; do removes+=("another copy of the app, to the Trash: $other"); done
 removing_clone=false unsafe=
 if is_our_clone $here; then
   if unsafe=$(clone_unsafe $here); then :; else removing_clone=true; removes+=("this clone, to the Trash: $here"); fi
@@ -97,5 +106,6 @@ copy=$(mktemp -d)
 cp ${0:A:h}/{uninstall,system,lib}.sh $copy/
 cd /
 (( ! installed )) || sudo /bin/zsh -f $copy/system.sh uninstall
+for other in $copies; do trash $other 2>/dev/null || note "$other couldn't be moved to the Trash: it is left."; done
 $removing_clone && exec /bin/zsh $copy/uninstall.sh --remove-clone $here
 finished "Bluezone is uninstalled."
