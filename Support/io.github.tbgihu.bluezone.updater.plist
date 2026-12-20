@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Bluezone's updater: every 2 hours (UpdatePolicy.interval), and when the window asks, at background priority, so
+     a build takes what CPU the workload leaves. -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>io.github.tbgihu.bluezone.updater</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/bin/zsh</string>
+		<string>-f</string>
+		<string>/Library/Application Support/Bluezone/source/scripts/update.sh</string>
+		<string>auto</string>
+	</array>
+	<key>AssociatedBundleIdentifiers</key>
+	<array>
+		<string>io.github.tbgihu.bluezone</string>
+	</array>
+	<key>StartInterval</key>
+	<integer>7200</integer>
+	<key>ProcessType</key>
+	<string>Background</string>
+	<key>LowPriorityIO</key>
+	<true/>
+	<key>Nice</key>
+	<integer>15</integer>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>PATH</key>
+		<string>/usr/bin:/bin:/usr/sbin:/sbin</string>
+		<key>HOME</key>
+		<string>/var/root</string>
+	</dict>
+	<key>StandardOutPath</key>
+	<string>/Library/Logs/Bluezone/update.log</string>
+	<key>StandardErrorPath</key>
+	<string>/Library/Logs/Bluezone/update.log</string>
+</dict>
+</plist>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Bluezone's guard: every 10 s, apart from the controller, hands any fan not at mode 0 back to macOS when no
+     controller is alive and ticking. Interactive, so a busy CPU doesn't delay it: it reads a few SMC
+     keys and exits. -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>io.github.tbgihu.bluezone.guard</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/Library/PrivilegedHelperTools/io.github.tbgihu.bluezone.guard</string>
+	</array>
+	<key>AssociatedBundleIdentifiers</key>
+	<array>
+		<string>io.github.tbgihu.bluezone</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>StartInterval</key>
+	<integer>10</integer>
+	<key>ProcessType</key>
+	<string>Interactive</string>
+</dict>
+</plist>

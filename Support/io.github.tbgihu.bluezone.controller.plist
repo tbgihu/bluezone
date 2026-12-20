@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Bluezone's controller: started at boot, started again within 5 s whenever it exits, and given 10 s to hand the
+     fans to macOS when stopped. Interactive: neither timer coalescing nor a background clamp delays its 1 s tick
+     behind a busy CPU, and it uses well under a thousandth of a core. -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>io.github.tbgihu.bluezone.controller</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/Library/PrivilegedHelperTools/io.github.tbgihu.bluezone.controller</string>
+		<string>run</string>
+	</array>
+	<key>MachServices</key>
+	<dict>
+		<key>io.github.tbgihu.bluezone.controller</key>
+		<true/>
+	</dict>
+	<key>AssociatedBundleIdentifiers</key>
+	<array>
+		<string>io.github.tbgihu.bluezone</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+	<key>ThrottleInterval</key>
+	<integer>5</integer>
+	<key>ExitTimeOut</key>
+	<integer>10</integer>
+	<key>ProcessType</key>
+	<string>Interactive</string>
+</dict>
+</plist>
